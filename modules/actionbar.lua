@@ -9,7 +9,7 @@ pfUI:RegisterModule("actionbar", function ()
   local rawborder, border = GetBorderSize("actionbars")
   local bpad = rawborder > 1 and border - GetPerfectPixel() or GetPerfectPixel()
 
-  local passcache = { } -- contains the passes over the buttons that shall run later -> [pass] = true
+  local passcache = { } -- contains the passes over the visible buttons that shall run later -> [pass] = true
   local updatecache = { } -- contains a list of buttons slots that shall be refreshed later -> [slot] = true
   local buttoncache = { } -- contains a list of all buttons ever created -> [slot] = frame
 
@@ -93,7 +93,7 @@ pfUI:RegisterModule("actionbar", function ()
     ["UPDATE_BINDINGS"] = "bindings",
   }
 
-  -- events that refresh every button, shown or hidden
+  -- events that refresh every button
   local global_events = {
     ["PLAYER_ENTERING_WORLD"] = true,
     ["ACTIONBAR_SLOT_CHANGED"] = true,
@@ -608,12 +608,14 @@ pfUI:RegisterModule("actionbar", function ()
   -- holds the bar frames, bars[1] to bars[12]
   local bars = CreateFrame("Frame", "pfActionBar", UIParent)
 
-  -- Updates wait for the next frame, so the events of one frame share one
-  -- pass. Passes and full updates skip hidden bars, which catch up as they
-  -- show (BarShowHide), except the "all" pass, which updates every button:
-  -- a bar hidden at login need not see an OnShow that catches it up.
-  -- The shown buttons of a bar are its first `count` ones.
-  local scheduled
+  -- Updates wait for the flusher's OnUpdate, so the events of one frame share
+  -- one pass. Passes and full updates skip hidden bars, which catch up as they
+  -- show (BarShowHide). The shown buttons of a bar are its first `count` ones.
+  -- The flusher frame runs them from its OnUpdate, not RunNextFrame: 1.12
+  -- addons that replace the action API, such as SuperMacro's
+  -- GetActionCooldown, read `this`, which a RunNextFrame callback leaves nil.
+  local flusher = CreateFrame("Frame")
+  flusher:Hide()
 
   -- calls func on the buttons that show a slot: its own button and the main
   -- bar button paged to it
@@ -634,22 +636,11 @@ pfUI:RegisterModule("actionbar", function ()
   end
 
   local function Flush()
-    scheduled = nil
+    flusher:Hide()
 
     local inventory, cooldown, state = passcache.inventory, passcache.cooldown, passcache.state
-    local stance, bindings, all = passcache.stance, passcache.bindings, passcache.all
+    local stance, bindings = passcache.stance, passcache.bindings
     table.wipe(passcache)
-
-    if all then
-      table.wipe(updatecache)
-      for i = 1, 12 do
-        local bar = bars[i]
-        for j = 1, bar.count do
-          ButtonRangeWatch(bar[j])
-          ButtonFullUpdate(bar[j])
-        end
-      end
-    end
 
     if inventory or cooldown or state then
       for i = 1, 12 do
@@ -686,10 +677,10 @@ pfUI:RegisterModule("actionbar", function ()
     end
   end
 
+  flusher:SetScript("OnUpdate", Flush)
+
   local function Schedule()
-    if scheduled then return end
-    scheduled = true
-    RunNextFrame(Flush)
+    flusher:Show()
   end
 
   -- queues a full update of the button in a slot
@@ -778,7 +769,9 @@ pfUI:RegisterModule("actionbar", function ()
     -- refresh every button and its keybind
     if global_events[event] then
       QueuePass("bindings")
-      QueuePass("all")
+      for slot in pairs(buttoncache) do
+        QueueSlot(slot)
+      end
     end
   end
 

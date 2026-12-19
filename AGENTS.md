@@ -70,3 +70,12 @@ macro addon.
 - `/etrace` — event trace (did an event fire?).
 - `/dump <expr>` — inspect a value/table.
 - `/luaerrors` — Lua error window (stack + locals).
+
+## Git policy
+
+Personal-use fork — no upstream pull requests. Never run `git commit`, `git push`,
+`git pull`, `git merge`, or `git rebase`; only read-only commands (`git diff`,
+`git status`, `git log`, `git show`). Upstream sync is handled by the CI
+`rothiss-sync.yml` (rebase + Discord alert on conflict); leave committing/pushing
+to the maintainer.
+

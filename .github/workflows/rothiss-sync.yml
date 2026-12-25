@@ -39,12 +39,12 @@ jobs:
             exit 0
           fi
 
-          git rebase "$UP"
+          git merge "$UP" --no-edit
 
-          git push --force origin "HEAD:${TARGET_BRANCH}"
+          git push origin "HEAD:${TARGET_BRANCH}"
 
           echo "changed=true" >> "$GITHUB_OUTPUT"
-          echo "Rebased onto upstream and pushed."
+          echo "Merged upstream and pushed."
 
       - name: Notify Discord
         if: always() && (steps.sync.outputs.changed == 'true' || failure())
@@ -57,13 +57,13 @@ jobs:
           fi
           RUN_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [ "${{ job.status }}" = "success" ]; then
-            TITLE="✅ pfUI fork rebased"
+            TITLE="✅ pfUI fork synced"
             COLOR=3066993
-            DESC="New commits from \`brues-code/pfUI\` were rebased into the fork."
+            DESC="New commits from \`brues-code/pfUI\` were merged into the fork."
           else
             TITLE="❌ pfUI fork sync failed"
             COLOR=15158332
-            DESC="The scheduled sync failed (likely a rebase conflict). Check the run for details."
+            DESC="The scheduled sync failed (likely a merge conflict). Check the run for details."
           fi
           curl -sS -o /dev/null -X POST "$DISCORD_WEBHOOK" \
             -H "Content-Type: application/json" \
